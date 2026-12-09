@@ -1,14 +1,13 @@
 """يولّد ملف inventory_sales.xlsx  |  Run: python scripts/build.py (needs openpyxl)"""
-import random
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 from openpyxl import Workbook
-from openpyxl.chart import BarChart, LineChart, Reference
+from openpyxl.chart import BarChart, Reference
 from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 
-N = 1000          # آخر صف مجهز بالمعادلات في المبيعات والمشتريات
+N = 500          # آخر صف مجهز بالمعادلات في المبيعات والمشتريات
 P = 101          # آخر صف في المنتجات (100 منتج)
 HEAD = PatternFill("solid", fgColor="1F4E78")
 INPUT = PatternFill("solid", fgColor="FFF9E6")
@@ -47,43 +46,23 @@ for r, t in enumerate([
     "4) تابع النتائج في ورقة (لوحة التحكم).",
     "اكتب فقط في الخلايا الصفراء ذات الخط الأزرق، والباقي يُحسب تلقائياً.",
     "البيانات الموجودة أمثلة تجريبية: امسح محتوى الخلايا الصفراء وأدخل بياناتك.",
-    "السعة: 100 منتج، و999 عملية بيع، و999 عملية شراء.",
+    "السعة: 100 منتج، و499 عملية بيع، و499 عملية شراء.",
     "الربح = الكمية × (سعر البيع − سعر الشراء المسجل في ورقة المنتجات).",
 ], 2):
     put(guide, r, 1, t)
 
-# بيانات تجريبية مولّدة عشوائياً (ثابتة بسبب seed) للفترة 2025-12 إلى 2026-11
-rng = random.Random(7)
-# الكود، الاسم، الفئة، سعر الشراء، سعر البيع، رصيد أول المدة، حد الطلب، أقصى كمية للبيعة، وزن الطلب
-catalog = [("P001","لابتوب","إلكترونيات",400,520,10,4,2,6),
-    ("P002","طابعة","إلكترونيات",90,130,12,4,3,5),
-    ("P003","فأرة","ملحقات",4,7,60,20,12,14),
-    ("P004","لوحة مفاتيح","ملحقات",8,14,40,15,8,11),
-    ("P005","شاشة","إلكترونيات",110,155,12,5,3,7),
-    ("P006","ورق طباعة","قرطاسية",3,5,90,30,20,15),
-    ("P007","سماعة","ملحقات",12,20,30,10,5,9),
-    ("P008","قرص تخزين","ملحقات",35,52,20,8,4,8),
-    ("P009","راوتر","إلكترونيات",28,42,18,6,3,6),
-    ("P010","أقلام (علبة)","قرطاسية",2,4,80,25,15,10),
-    ("P011","دفتر","قرطاسية",1,2,120,40,25,10),
-    ("P012","كاميرا ويب","إلكترونيات",22,34,15,6,3,5)]
-products = [c[:7] for c in catalog]
-stock = {c[0]: c[5] for c in catalog}
-sales, purchases = [], []
-day = date(2025,12,1)
-while day <= date(2026,11,30):
-    for _ in range(rng.choice([0,1,1,2,2,3])):
-        c = rng.choices(catalog, weights=[x[8] for x in catalog])[0]
-        q = rng.randint(1, c[7])
-        if stock[c[0]] - q <= c[6] and day < date(2026,11,15):
-            add = c[5]
-            purchases.append((day, c[0], add)); stock[c[0]] += add
-        q = min(q, stock[c[0]])
-        if q:
-            price = round(c[4] * rng.choice([1,1,1,0.97,0.95]), 2)
-            sales.append((day, c[0], q, price)); stock[c[0]] -= q
-    day += timedelta(days=1)
-assert len(sales) < N and len(purchases) < N
+products = [("P001","لابتوب","إلكترونيات",400,520,5,3),
+    ("P002","طابعة","إلكترونيات",90,130,8,3),
+    ("P003","فأرة","ملحقات",4,7,40,10),
+    ("P004","لوحة مفاتيح","ملحقات",8,14,25,10),
+    ("P005","شاشة","إلكترونيات",110,155,6,4),
+    ("P006","ورق طباعة","قرطاسية",3,5,60,20)]
+purchases = [(date(2026,11,2),"P001",4),(date(2026,11,5),"P003",30),
+    (date(2026,11,12),"P006",50),(date(2026,11,20),"P005",3)]
+sales = [(date(2026,11,3),"P001",2,520),(date(2026,11,6),"P003",25,7),
+    (date(2026,11,9),"P002",6,130),(date(2026,11,15),"P004",8,14),
+    (date(2026,11,18),"P006",45,5),(date(2026,11,25),"P005",4,155),
+    (date(2026,12,1),"P001",3,515),(date(2026,12,4),"P003",12,7)]
 
 pr = sheet("المنتجات", ["الكود","اسم المنتج","الفئة","سعر الشراء","سعر البيع",
     "رصيد أول المدة","حد الطلب","المشتريات","المبيعات","الرصيد الحالي","قيمة المخزون","الحالة"],
@@ -144,59 +123,19 @@ for r, (label, f, fmt) in enumerate(kpis, 2):
     put(db,r,1,label); put(db,r,2,f,fmt)
 for i, h in enumerate(["الفئة","المبيعات"], 1):
     c = db.cell(11, i, h); c.font = Font(name="Arial", bold=True, color="FFFFFF"); c.fill = HEAD
-def head(r, titles):
-    for i, h in enumerate(titles, 1):
-        c = db.cell(r, i, h); c.font = Font(name="Arial", bold=True, color="FFFFFF"); c.fill = HEAD
-
-db.column_dimensions["C"].width = 18
 for r, cat in enumerate(["إلكترونيات","ملحقات","قرطاسية"], 12):
     put(db,r,1,cat,None,True)
-    put(db,r,2,f'=SUMPRODUCT(SUMIFS(المبيعات!$F$2:$F${N},المبيعات!$B$2:$B${N},المنتجات!$A$2:$A${P})*(المنتجات!$C$2:$C${P}=A{r}))',MONEY)
-
-head(17, ["الشهر","المبيعات","الربح"])
-for r in range(18, 30):
-    if r == 18: put(db,r,1,date(2025,12,1),'yyyy-mm',True)
-    else: put(db,r,1,f"=DATE(YEAR(A{r-1}),MONTH(A{r-1})+1,1)",'yyyy-mm')
-    for col, src in ((2,"F"),(3,"G")):
-        put(db,r,col,f'=SUMIFS(المبيعات!${src}$2:${src}${N},المبيعات!$A$2:$A${N},">="&$A{r},المبيعات!$A$2:$A${N},"<"&DATE(YEAR($A{r}),MONTH($A{r})+1,1))',MONEY)
-
-# أعمدة مساعدة: ربح كل منتج، ورقم ترتيب يمنع التعادل
-for col, title in ((13,"ربح المنتج"),(14,"مساعد الترتيب")):
-    c = pr.cell(1,col,title); c.font = Font(name="Arial", bold=True, color="FFFFFF"); c.fill = HEAD
-    pr.column_dimensions[c.column_letter].width = 15
-for r in range(2, P+1):
-    put(pr,r,13,f'=IF(A{r}="","",SUMIFS(المبيعات!$G$2:$G${N},المبيعات!$B$2:$B${N},A{r}))',MONEY)
-    put(pr,r,14,f'=IF(A{r}="","",M{r}+ROW()/1000000000)','0.00')
-
-head(32, ["أعلى 5 منتجات ربحاً","الربح"])
-for k, r in enumerate(range(33, 38), 1):
-    m = f"MATCH(LARGE(المنتجات!$N$2:$N${P},{k}),المنتجات!$N$2:$N${P},0)"
-    put(db,r,1,f'=IFERROR(INDEX(المنتجات!$B$2:$B${P},{m}),"")')
-    put(db,r,2,f'=IFERROR(INDEX(المنتجات!$M$2:$M${P},{m}),0)',MONEY)
-
-def chart(cls, title, cols, first, last, anchor):
-    ch = cls(); ch.title = title; ch.roundedCorners = False
-    for col in cols:
-        ch.add_data(Reference(db, min_col=col, min_row=first-1, max_row=last), titles_from_data=True)
-    ch.set_categories(Reference(db, min_col=1, min_row=first, max_row=last))
-    ch.title.overlay = False
-    if cls is LineChart:
-        for line in ch.series: line.smooth = False
-    if len(cols) == 1: ch.legend = None
-    else: ch.legend.position = "b"; ch.legend.overlay = False
-    ch.x_axis.delete = False; ch.y_axis.delete = False
-    ch.width, ch.height = 18, 7.2
-    db.add_chart(ch, anchor)
-
-chart(LineChart, "المبيعات والربح شهرياً", [2,3], 18, 29, "E2")
-db["A18"].number_format = 'yyyy-mm'
-chart(BarChart, "المبيعات حسب الفئة", [2], 12, 14, "E17")
-chart(BarChart, "أعلى 5 منتجات ربحاً", [2], 33, 37, "E32")
-db.print_area = "A1:O46"
-db.page_setup.orientation = "landscape"; db.page_setup.paperSize = 9
-db.sheet_properties.pageSetUpPr.fitToPage = True
+for r in range(15, 20):
+    put(db,r,1,None,None,True)
+for r in range(12, 20):
+    put(db,r,2,f'=IF(A{r}="","",SUMPRODUCT(SUMIFS(المبيعات!$F$2:$F${N},المبيعات!$B$2:$B${N},المنتجات!$A$2:$A${P})*(المنتجات!$C$2:$C${P}=A{r})))',MONEY)
+ch = BarChart(); ch.title = "المبيعات حسب الفئة"; ch.roundedCorners = False
+ch.add_data(Reference(db, min_col=2, min_row=11, max_row=19), titles_from_data=True)
+ch.set_categories(Reference(db, min_col=1, min_row=12, max_row=19))
+ch.legend = None; ch.title.overlay = False
+ch.x_axis.delete = False; ch.y_axis.delete = False
+db.add_chart(ch, "D2")
 
 wb.move_sheet(db, offset=-3)
 out = Path(__file__).resolve().parent.parent / "inventory_sales.xlsx"
-wb.properties.creator = wb.properties.lastModifiedBy = "Arwa Yousif"
 wb.save(out); print(out)
